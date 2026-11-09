@@ -3,6 +3,100 @@
 let _exTab = 'dashboard';
 let _exCache = null;
 let _exDateRange = 'all';
+let _exReportCache = {};
+
+const _exNum = v => v == null ? '-' : +v;
+const _exScore = v => v == null ? '-' : `<span style="font-weight:800;color:${_exScoreColor(+v)}">${+v}</span>`;
+const _exRoom = r => r.grade ? classLabel(r) : '-';
+
+// รายงานผู้บริหารตาม DFD 8.0: แต่ละรายงานคือหัวคอลัมน์กับวิธีแสดงค่าในแถว ข้อมูลมาจาก executive_content?type=<key>
+const EX_REPORTS = {
+  subjects: {
+    label: 'วิชา', title: 'รายงานข้อมูลวิชา', sub: 'บทเรียน เกม และผลการเล่นของแต่ละวิชา (ช่วงวันที่กรองที่การเล่น)',
+    cols: [
+      ['วิชา', r => `${_esc(r.icon || '')} ${_esc(r.name)}`],
+      ['บทเรียน', r => _exNum(r.lesson_count), 'c'],
+      ['เกม', r => _exNum(r.game_count), 'c'],
+      ['ครั้งที่เล่น', r => _exNum(r.play_count), 'c'],
+      ['คะแนนเฉลี่ย', r => _exScore(r.avg_score), 'c'],
+    ],
+  },
+  lessons: {
+    label: 'บทเรียน', title: 'รายงานข้อมูลบทเรียน', sub: 'ช่วงวันที่กรองที่วันแก้ไขล่าสุด',
+    cols: [
+      ['บทเรียน', r => _esc(r.title)],
+      ['วิชา / ชั้น', r => `${_esc(r.subject_name)}<div class="ex-note">${_esc(r.grade)}</div>`],
+      ['เกมที่ผูก', r => _esc(r.game_name || '-')],
+      ['ห้องที่มอบหมาย', r => _exNum(r.room_count), 'c'],
+      ['ผู้สร้าง', r => _esc(r.creator_name || '-')],
+      ['แก้ไขล่าสุด', r => formatDateTimeTH(r.updated_at)],
+    ],
+  },
+  games: {
+    label: 'เกม', title: 'รายงานข้อมูลเกม', sub: 'คะแนนเฉลี่ยคิดจากคะแนนรวมทุกด่านของนักเรียนแต่ละคน (ช่วงวันที่กรองที่การเล่น)',
+    cols: [
+      ['เกม', r => `${_esc(r.name)}<div class="ex-note">${_esc(GAME_TYPES[r.game_type]?.label || r.game_type)}</div>`],
+      ['วิชา / ชั้น', r => `${_esc(r.subject_name)}<div class="ex-note">${_esc(r.grade || '-')}</div>`],
+      ['สถานะ', r => r.status === 'published' ? 'เผยแพร่' : 'ร่าง'],
+      ['คำถาม', r => _exNum(r.question_count), 'c'],
+      ['นักเรียนที่เล่น', r => _exNum(r.student_count), 'c'],
+      ['ครั้งที่เล่น', r => _exNum(r.play_count), 'c'],
+      ['คะแนนเฉลี่ย', r => _exScore(r.avg_score), 'c'],
+      ['ผู้สร้าง', r => _esc(r.creator_name || '-')],
+    ],
+  },
+  assessments: {
+    label: 'การประเมิน', title: 'รายงานข้อมูลการประเมิน', sub: 'ระดับความเข้าใจรายทักษะ เรียงจากต่ำสุด',
+    cols: [
+      ['นักเรียน', r => `${_esc(r.student_name)}<div class="ex-note">${_exRoom(r)}</div>`],
+      ['วิชา', r => _esc(r.subject_name || '-')],
+      ['ทักษะ', r => _esc(r.skill_name)],
+      ['ความเข้าใจ', r => _exScore(r.mastery_score), 'c'],
+      ['ครั้งที่ทำ', r => _exNum(r.attempts_count), 'c'],
+      ['อัปเดต', r => formatDateTimeTH(r.updated_at)],
+    ],
+  },
+  recommendations: {
+    label: 'คำแนะนำ', title: 'รายงานข้อมูลคำแนะนำ', sub: 'คำแนะนำการเรียนที่ระบบสร้างให้นักเรียน',
+    cols: [
+      ['นักเรียน', r => `${_esc(r.student_name)}<div class="ex-note">${_exRoom(r)}</div>`],
+      ['วิชา', r => _esc(r.subject_name || '-')],
+      ['ประเภท', r => _esc(r.rec_type || '-')],
+      ['คำแนะนำ', r => _esc(r.message || '-')],
+      ['วันที่', r => formatDateTimeTH(r.created_at)],
+    ],
+  },
+};
+
+const EX_TABS = [['dashboard', 'ภาพรวม'], ['users', 'ผู้ใช้'], ['scores', 'คะแนน'],
+  ...Object.entries(EX_REPORTS).map(([key, r]) => [key, r.label])];
+
+async function _exLoadReport(key) {
+  if (!_exReportCache[key]) {
+    const res = await apiExecutiveContent(key, _exDateRange);
+    if (!res.ok) throw new Error(res.error || 'load failed');
+    _exReportCache[key] = res.items || [];
+  }
+  return _exReportCache[key];
+}
+
+function _exRenderReport(key, rows) {
+  const r = EX_REPORTS[key];
+  const align = a => a === 'c' ? ' style="text-align:center"' : '';
+  return `<div class="ex-surface">
+      <div class="ex-section-head">
+        <div>
+          <div class="ex-section-title">${r.title}</div>
+          <div class="ex-section-sub">${r.sub} · ${rows.length} รายการ</div>
+        </div>
+        ${_exDateRangeFilter()}
+      </div>
+      ${rows.length ? `<div class="ex-table-wrap"><table class="ex-table">
+        <thead><tr>${r.cols.map(([h, , a]) => `<th${align(a)}>${h}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(row => `<tr>${r.cols.map(([, cell, a]) => `<td${align(a)}>${cell(row)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table></div>` : _exEmptyState('ยังไม่มีข้อมูลในช่วงนี้')}
+    </div>`;
+}
 
 function exSelectTab(tab) {
   _exTab = tab;
@@ -11,12 +105,14 @@ function exSelectTab(tab) {
 
 function exReload() {
   _exCache = null;
+  _exReportCache = {};
   _renderExecutivePanel();
 }
 
 function exSetDateRange(range) {
   _exDateRange = range;
   _exCache = null;
+  _exReportCache = {};
   _renderExecutivePanel();
 }
 
@@ -319,15 +415,13 @@ function _renderExecutivePanel() {
       <div class="ex-hero">
         <div style="flex:1">
           <div class="ex-hero-title">แผงผู้บริหาร</div>
-          <div class="ex-hero-sub">ดูภาพรวมระบบ คะแนนนักเรียนในหน้าที่อ่านง่ายขึ้น</div>
+          <div class="ex-hero-sub">ดูภาพรวมระบบและรายงานผู้ใช้ คะแนน วิชา บทเรียน เกม การประเมิน และคำแนะนำ</div>
         </div>
         <button class="ex-toolbar-btn" onclick="exReload()">รีโหลด</button>
       </div>
 
       <div class="ex-tabs">
-        <button class="ex-tab-btn ${_exTab === 'dashboard' ? 'active' : ''}" onclick="exSelectTab('dashboard')">ภาพรวม</button>
-        <button class="ex-tab-btn ${_exTab === 'users' ? 'active' : ''}" onclick="exSelectTab('users')">ผู้ใช้</button>
-        <button class="ex-tab-btn ${_exTab === 'scores' ? 'active' : ''}" onclick="exSelectTab('scores')">คะแนน</button>
+        ${EX_TABS.map(([key, label]) => `<button class="ex-tab-btn ${_exTab === key ? 'active' : ''}" onclick="exSelectTab('${key}')">${label}</button>`).join('')}
       </div>
 
       <div id="ex-body" style="display:grid;gap:1rem">
@@ -339,8 +433,10 @@ function _renderExecutivePanel() {
   const body = document.getElementById('ex-body');
   if (!body) return;
 
-  _exLoadAllData().then(data => {
-    body.innerHTML = _exBuildPanelHtml(data);
+  const tab = _exTab;
+  const html = EX_REPORTS[tab] ? _exLoadReport(tab).then(rows => _exRenderReport(tab, rows)) : _exLoadAllData().then(_exBuildPanelHtml);
+  html.then(h => {
+    if (tab === _exTab) body.innerHTML = h;
   }).catch(err => {
     console.error('Error loading executive data:', err);
     body.innerHTML = `<div class="ex-surface"><div style="color:#B91C1C;padding:1rem">โหลดข้อมูลผู้บริหารไม่สำเร็จ</div></div>`;

@@ -78,7 +78,13 @@ function applyRoleUI() {
   document.getElementById('bn-lessons').style.display   = isSt ? 'flex'  : 'none';
   document.getElementById('sl-rec').style.display       = isPa ? 'flex'  : 'none';
   document.getElementById('sl-children').style.display  = isPa ? 'flex'  : 'none';
-  document.getElementById('sl-teach').style.display     = isTc ? 'flex'  : 'none';
+  // เจ้าหน้าที่/แอดมินใช้แผงเดียวกับครู แต่เห็นเฉพาะแท็บเกมและบทเรียน
+  const seesTeach = isTc || isOf || isAd;
+  const teachLabel = isTc ? 'แผงควบคุม' : 'บทเรียนและเกม';
+  document.getElementById('sl-teach').style.display     = seesTeach ? 'flex'  : 'none';
+  document.getElementById('sl-teach').textContent       = teachLabel;
+  document.querySelector('#s-teach .pg-title').textContent = teachLabel;
+  document.querySelector('#bn-teach span').textContent  = isTc ? 'แผงควบคุม' : 'เนื้อหา';
   document.getElementById('sl-officer').style.display   = isOf || isAd ? 'flex' : 'none';
   document.getElementById('sl-tcodes').style.display    = isOf || isAd ? 'flex' : 'none';
   document.getElementById('bn-tcodes').style.display    = isOf || isAd ? 'flex' : 'none';
@@ -95,6 +101,6 @@ function applyRoleUI() {
   const bnScores   = document.getElementById('bn-scores');
   if (bnRec)      bnRec.style.display      = isPa ? 'flex' : 'none';
   if (bnChildren) bnChildren.style.display = isPa ? 'flex' : 'none';
-  if (bnTeach)    bnTeach.style.display    = isTc ? 'flex' : 'none';
+  if (bnTeach)    bnTeach.style.display    = isTc || isOf ? 'flex' : 'none';
   if (bnScores)   bnScores.style.display   = isTc ? 'none' : 'flex';
 }

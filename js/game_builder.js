@@ -12,15 +12,25 @@ async function loadGameBuilder() {
   panel.innerHTML = '<div class="ts" style="color:var(--mu)">กำลังโหลดเกม...</div>';
   const [gamesRes, asgRes, subRes] = await Promise.all([
     apiTeacherGames().catch(() => ({ ok: false })),
-    apiTeacherAssignments().catch(() => ({ ok: false })),
+    gbLoadScope(),
     apiSubjects().catch(() => ({ ok: false })),
   ]);
   if (!gamesRes.ok) { panel.innerHTML = `<div class="ts" style="color:#EF4444">${_esc(gamesRes.error || 'โหลดเกมไม่สำเร็จ')}</div>`; return; }
   A.gb.games = gamesRes.games || [];
-  A.gb.assignments = asgRes.ok ? (asgRes.assignments || []) : [];
+  A.gb.assignments = asgRes;
   A.gb.subjects = subRes.ok ? (subRes.subjects || []) : [];
   A.gb.view = 'list';
   gbRender();
+}
+
+// เจ้าหน้าที่/แอดมินจัดการได้ทุกห้องทุกวิชา จึงใช้รูปแบบเดียวกับครูที่ได้รับมอบหมาย "ทุกวิชา" (subject_id = null) ในทุกห้อง
+async function gbLoadScope() {
+  if (A.role === 'teacher') {
+    const res = await apiTeacherAssignments().catch(() => ({ ok: false }));
+    return res.ok ? (res.assignments || []) : [];
+  }
+  const res = await apiClassrooms().catch(() => ({ ok: false }));
+  return res.ok ? (res.classrooms || []).map(c => ({ ...c, subject_id: null })) : [];
 }
 
 // ── ขอบเขตที่ครูสอน ──
@@ -71,7 +81,7 @@ function gbListHtml() {
       <div class="gb-card-body">
         <div class="gb-card-name">${_esc(g.name)}</div>
         ${g.description ? `<div class="gb-card-meta">${_esc(g.description)}</div>` : ''}
-        <div class="gb-card-meta">${_esc(type?.label || g.game_type)} · ${_esc(g.subject_name)} · ${_esc(g.grade)} · ${g.question_count} ข้อ</div>
+        <div class="gb-card-meta">${_esc(type?.label || g.game_type)} · ${_esc(g.subject_name)} · ${_esc(g.grade)} · ${g.question_count} ข้อ${A.role !== 'teacher' && g.creator_name ? ` · โดย ${_esc(g.creator_name)}` : ''}</div>
         <div class="gb-card-meta">
           <span class="badge ${published ? 'be' : 'bm'}">${published ? 'เผยแพร่แล้ว' : 'ร่าง'}</span>
           ${g.classroom_ids.length ? `ห้อง ${g.classroom_ids.map(gbRoomLabel).join(', ')}` : 'ยังไม่ได้เลือกห้อง'}
@@ -86,7 +96,7 @@ function gbListHtml() {
   };
   return `<div class="ts">
     <div class="gb-head">
-      <h3 style="margin:0">เกมของฉัน</h3>
+      <h3 style="margin:0">${A.role === 'teacher' ? 'เกมของฉัน' : 'เกมทั้งหมด'}</h3>
       <button class="btn btn-p" onclick="gbNew()">สร้างเกมใหม่</button>
     </div>
     ${A.gb.games.length ? `<div class="gb-filters">

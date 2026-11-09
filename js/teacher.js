@@ -136,6 +136,7 @@ async function loadTeach() {
   A.tcSubjects=statsRes.ok?(statsRes.subjects||[]):[];
   A.tcStudents=stuRes.ok?(stuRes.students||[]):[];
 
+  if(!tcTabsForRole().some(([t])=>t===A.tcTab)) A.tcTab='games';
   // หลังรีเฟรชแท็บที่จำไว้อาจเป็นสร้างเกมหรือบทเรียน ซึ่งต้องโหลดเนื้อหาของแท็บนั้นด้วย
   switchTcTab(A.tcTab);
   renderTcCards(cardRes.ok?(cardRes.cards||[]):[]);
@@ -502,14 +503,15 @@ async function selectTcStudent(sid){
 
 function _esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 
+const TC_TABS=[['scores','คะแนนนักเรียน'],['games','สร้างเกม'],['lessons','เพิ่มบทเรียน'],['students','เพิ่มนักเรียน']];
+// คะแนนและเพิ่มนักเรียนผูกกับห้องที่ครูสอน เจ้าหน้าที่/แอดมินจัดการแค่เกมและบทเรียน
+function tcTabsForRole(){ return A.role==='teacher'?TC_TABS:TC_TABS.filter(([t])=>t==='games'||t==='lessons'); }
+
 function _renderTcTabs(){
   const wrap=document.getElementById('tc-tabs');
   if(!wrap)return;
-  wrap.innerHTML=`
-    <button class="rec-tab${A.tcTab==='scores'?' active':''}"  onclick="switchTcTab('scores')">คะแนนนักเรียน</button>
-    <button class="rec-tab${A.tcTab==='games'?' active':''}"   onclick="switchTcTab('games')">สร้างเกม</button>
-    <button class="rec-tab${A.tcTab==='lessons'?' active':''}" onclick="switchTcTab('lessons')">เพิ่มบทเรียน</button>
-    <button class="rec-tab${A.tcTab==='students'?' active':''}" onclick="switchTcTab('students')">เพิ่มนักเรียน</button>`;
+  wrap.innerHTML=tcTabsForRole().map(([t,label])=>
+    `<button class="rec-tab${A.tcTab===t?' active':''}" onclick="switchTcTab('${t}')">${label}</button>`).join('');
   const scorePanel=document.getElementById('tc-score-panel');
   const gamePanel=document.getElementById('tc-game-panel');
   if(scorePanel) scorePanel.style.display=A.tcTab==='scores'?'block':'none';

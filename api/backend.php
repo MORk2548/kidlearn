@@ -920,7 +920,7 @@ function gameClassroomIds(int $gameId): array {
         "SELECT classroom_id FROM game_classrooms WHERE game_id=? ORDER BY classroom_id", [$gameId], 'i'), 'classroom_id'));
 }
 
-// เกมที่ครูสร้าง (มี created_by) และยังไม่ถูกลบ ครูจัดการได้เฉพาะเกมตัวเอง แอดมินจัดการได้ทุกเกม
+// เกมที่ครูสร้าง (มี created_by) และยังไม่ถูกลบ ครูจัดการได้เฉพาะเกมตัวเอง แอดมินและเจ้าหน้าที่จัดการได้ทุกเกม
 function findManagedGame(int $gameId): array {
     $game = DB::get()->one("SELECT * FROM games WHERE game_id=? AND created_by IS NOT NULL AND is_active=TRUE",
         [$gameId], 'i');
@@ -971,7 +971,7 @@ function checkGameImages(array $questions, array $currentPaths): void {
 }
 
 function handleTeacherGames(): never {
-    authRole('teacher', 'admin');
+    authRole('teacher', 'admin', 'officer');
     ensureTeacherAssignmentSchema();
     $own = myRole() === 'teacher' ? ' AND g.created_by = ' . myId() : '';
     $games = DB::get()->all(
@@ -990,7 +990,7 @@ function handleTeacherGames(): never {
 }
 
 function handleTeacherGame(): never {
-    authRole('teacher', 'admin');
+    authRole('teacher', 'admin', 'officer');
     ensureGameLevelSchema();
     $game = findManagedGame((int)($_GET['game_id'] ?? 0));
     $gameId = (int)$game['game_id'];
@@ -1001,7 +1001,7 @@ function handleTeacherGame(): never {
 
 function handleSaveTeacherGame(): never {
     global $body;
-    authRole('teacher', 'admin');
+    authRole('teacher', 'admin', 'officer');
     ensureTeacherAssignmentSchema();
     ensureGameLevelSchema();
     $db = DB::get();
@@ -1084,7 +1084,7 @@ function handleSaveTeacherGame(): never {
 // เกมที่มีคะแนนแล้วซ่อนแทนการลบ เพื่อไม่ให้ประวัติคะแนนของนักเรียนหายไปด้วย
 function handleDeleteTeacherGame(): never {
     global $body;
-    authRole('teacher', 'admin');
+    authRole('teacher', 'admin', 'officer');
     $game = findManagedGame((int)($body['game_id'] ?? 0));
     $gameId = (int)$game['game_id'];
     $db = DB::get();
@@ -1096,7 +1096,7 @@ function handleDeleteTeacherGame(): never {
     DB::ok(['deleted' => true]);
 }
 
-// ── บทเรียน: แยกจากเกม ครูจัดการได้เฉพาะของตัวเอง แอดมินจัดการได้ทุกบท นักเรียนเห็นบทที่มอบหมายให้ห้องตัวเอง ──
+// ── บทเรียน: แยกจากเกม ครูจัดการได้เฉพาะของตัวเอง แอดมินและเจ้าหน้าที่จัดการได้ทุกบท นักเรียนเห็นบทที่มอบหมายให้ห้องตัวเอง ──
 const LESSON_SELECT_SQL = "SELECT l.lesson_id, l.title, l.body, l.body_format, l.grade, l.subject_id, l.updated_at,
         sub.name AS subject_name, sub.icon AS subject_icon, l.game_id, g.name AS game_name, l.attachments,
         COALESCE((SELECT json_agg(lc.classroom_id ORDER BY lc.classroom_id)
@@ -1191,7 +1191,7 @@ function lessonHtmlChildren(DOMNode $node): string {
 }
 
 function handleTeacherLessons(): never {
-    authRole('teacher', 'admin');
+    authRole('teacher', 'admin', 'officer');
     ensureLessonSchema();
     $own = myRole() === 'teacher' ? ' WHERE l.created_by = ' . myId() : '';
     DB::ok(['lessons' => lessonRows(DB::get()->all(LESSON_SELECT_SQL . "{$own} ORDER BY l.lesson_id DESC"))]);
@@ -1199,7 +1199,7 @@ function handleTeacherLessons(): never {
 
 function handleSaveLesson(): never {
     global $body;
-    authRole('teacher', 'admin');
+    authRole('teacher', 'admin', 'officer');
     ensureTeacherAssignmentSchema();
     ensureLessonSchema();
     $db = DB::get();
@@ -1263,7 +1263,7 @@ function handleSaveLesson(): never {
 
 function handleDeleteLesson(): never {
     global $body;
-    authRole('teacher', 'admin');
+    authRole('teacher', 'admin', 'officer');
     ensureLessonSchema();
     $lesson = findManagedLesson((int)($body['lesson_id'] ?? 0));
     DB::get()->run("DELETE FROM lessons WHERE lesson_id=?", [(int)$lesson['lesson_id']]);
@@ -1363,7 +1363,7 @@ function handleStudentGames(): never {
 
 // นักเรียนเล่นได้เฉพาะเกมที่มอบหมายให้ห้องตัวเองและด่านที่ปลดแล้ว ครู/แอดมินเปิดเกมของตัวเองได้ทุกด่านเพื่อดูตัวอย่าง
 function handleGamePlay(): never {
-    authRole('student', 'teacher', 'admin');
+    authRole('student', 'teacher', 'admin', 'officer');
     ensureGameLevelSchema();
     $gameId = (int)($_GET['game_id'] ?? 0);
     $level = requestGameLevel($_GET['level'] ?? null);
@@ -1921,7 +1921,7 @@ function handleUploadImage(): never {
     global $body;
     auth();
     $purpose = in_array($body['purpose'] ?? '', ['game', 'lesson'], true) ? $body['purpose'] : 'avatar';
-    if ($purpose !== 'avatar') authRole('teacher', 'admin');
+    if ($purpose !== 'avatar') authRole('teacher', 'admin', 'officer');
 
     if (!preg_match('#^data:image/[\w.+-]+;base64,(.+)$#s', (string)($body['data_url'] ?? ''), $m)) {
         DB::fail('ไฟล์รูปภาพไม่ถูกต้อง', 400);
@@ -1954,7 +1954,7 @@ function handleUploadImage(): never {
 // อัปโหลดทันทีที่ครูเลือกไฟล์ แต่ผูกกับบทเรียนตอนบันทึก (handleSaveLesson ตรวจว่าเป็นไฟล์ที่ครูคนนี้อัปโหลดเอง)
 function handleUploadLessonFile(): never {
     global $body;
-    authRole('teacher', 'admin');
+    authRole('teacher', 'admin', 'officer');
     if (!preg_match('#^data:[^;,]*(?:;[^,]*)?;base64,(.+)$#s', (string)($body['data_url'] ?? ''), $m)) DB::fail('ไฟล์ไม่ถูกต้อง', 400);
     $bytes = base64_decode($m[1], true);
     if ($bytes === false || $bytes === '') DB::fail('ไฟล์ไม่ถูกต้อง', 400);
@@ -3035,8 +3035,62 @@ function handleExecutiveContent(): never {
         DB::ok(['type' => 'scores', 'scores' => $scores]);
     }
 
+    $sql = executiveReportSql($type);
+    if ($sql === null) DB::fail('ไม่รู้จักรายงานนี้', 400);
+    DB::ok(['type' => $type, 'items' => $db->all($sql)]);
+}
 
-    DB::ok(['type' => $type, 'items' => []]);
+// รายงานผู้บริหารตาม DFD 8.0 ช่วงวันที่กรองตามเวลาของแถวนั้น เกม/วิชาไม่มีวันสร้าง จึงกรองที่การเล่นแทน
+function executiveReportSql(string $type): ?string {
+    [$playDate] = accountDateFilter('sc.played_at');
+    $gameScores = gameScoresSql("TRUE$playDate");
+    return match ($type) {
+        'subjects' => "SELECT sub.subject_id, sub.name, sub.icon,
+                (SELECT COUNT(*) FROM lessons l WHERE l.subject_id = sub.subject_id) AS lesson_count,
+                (SELECT COUNT(*) FROM games g WHERE g.subject_id = sub.subject_id AND g.is_active) AS game_count,
+                COALESCE(SUM(gs.play_count), 0) AS play_count, ROUND(AVG(gs.best_score), 1) AS avg_score
+            FROM subjects sub
+            LEFT JOIN games g ON g.subject_id = sub.subject_id AND g.is_active
+            LEFT JOIN ($gameScores) gs ON gs.game_id = g.game_id
+            GROUP BY sub.subject_id ORDER BY sub.order_no, sub.subject_id",
+        'lessons' => "SELECT l.lesson_id, l.title, l.grade, l.updated_at, sub.name AS subject_name,
+                u.full_name AS creator_name, g.name AS game_name,
+                (SELECT COUNT(*) FROM lesson_classrooms lc WHERE lc.lesson_id = l.lesson_id) AS room_count
+            FROM lessons l JOIN subjects sub ON sub.subject_id = l.subject_id
+            LEFT JOIN users u ON u.user_id = l.created_by
+            LEFT JOIN games g ON g.game_id = l.game_id
+            WHERE TRUE" . accountDateFilter('l.updated_at')[0] . "
+            ORDER BY l.updated_at DESC",
+        'games' => "SELECT g.game_id, g.name, g.game_type, g.grade, g.status, sub.name AS subject_name,
+                u.full_name AS creator_name,
+                (SELECT COUNT(*) FROM questions q WHERE q.game_id = g.game_id) AS question_count,
+                COUNT(gs.student_id) AS student_count, COALESCE(SUM(gs.play_count), 0) AS play_count,
+                ROUND(AVG(gs.best_score), 1) AS avg_score
+            FROM games g JOIN subjects sub ON sub.subject_id = g.subject_id
+            LEFT JOIN users u ON u.user_id = g.created_by
+            LEFT JOIN ($gameScores) gs ON gs.game_id = g.game_id
+            WHERE g.is_active
+            GROUP BY g.game_id, sub.name, u.full_name ORDER BY play_count DESC, g.game_id DESC",
+        'assessments' => "SELECT m.mastery_id, u.full_name AS student_name, st.grade, c.room_no, sub.name AS subject_name,
+                m.skill_name, m.mastery_score, m.attempts_count, m.updated_at
+            FROM student_mastery m
+            JOIN students st ON st.student_id = m.student_id
+            JOIN users u ON u.user_id = st.user_id
+            LEFT JOIN classrooms c ON c.classroom_id = st.classroom_id
+            LEFT JOIN subjects sub ON sub.subject_id = m.subject_id
+            WHERE TRUE" . accountDateFilter('m.updated_at')[0] . "
+            ORDER BY m.mastery_score, m.updated_at DESC LIMIT 300",
+        'recommendations' => "SELECT r.rec_id, u.full_name AS student_name, st.grade, c.room_no, sub.name AS subject_name,
+                r.rec_type, r.message, r.created_at
+            FROM recommendations r
+            JOIN students st ON st.student_id = r.student_id
+            JOIN users u ON u.user_id = st.user_id
+            LEFT JOIN classrooms c ON c.classroom_id = st.classroom_id
+            LEFT JOIN subjects sub ON sub.subject_id = r.subject_id
+            WHERE TRUE" . accountDateFilter('r.created_at')[0] . "
+            ORDER BY r.created_at DESC LIMIT 300",
+        default => null,
+    };
 }
 
 

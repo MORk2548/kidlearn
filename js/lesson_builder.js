@@ -9,13 +9,13 @@ async function loadLessonBuilder() {
   panel.innerHTML = '<div class="ts" style="color:var(--mu)">กำลังโหลดบทเรียน...</div>';
   const [lessonRes, asgRes, subRes, gameRes] = await Promise.all([
     apiTeacherLessons().catch(() => ({ ok: false })),
-    apiTeacherAssignments().catch(() => ({ ok: false })),
+    gbLoadScope(),
     apiSubjects().catch(() => ({ ok: false })),
     apiTeacherGames().catch(() => ({ ok: false })),
   ]);
   if (!lessonRes.ok) { panel.innerHTML = `<div class="ts" style="color:#EF4444">${_esc(lessonRes.error || 'โหลดบทเรียนไม่สำเร็จ')}</div>`; return; }
   A.lb.lessons = lessonRes.lessons || [];
-  A.gb.assignments = asgRes.ok ? (asgRes.assignments || []) : [];
+  A.gb.assignments = asgRes;
   A.gb.subjects = subRes.ok ? (subRes.subjects || []) : [];
   A.gb.games = gameRes.ok ? (gameRes.games || []) : [];
   A.lb.view = 'list';
@@ -142,7 +142,7 @@ function lbListHtml() {
     </div>`;
   return `<div class="ts">
     <div class="gb-head">
-      <h3 style="margin:0">บทเรียนของฉัน</h3>
+      <h3 style="margin:0">${A.role === 'teacher' ? 'บทเรียนของฉัน' : 'บทเรียนทั้งหมด'}</h3>
       <button class="btn btn-p" onclick="lbNew()">สร้างบทเรียนใหม่</button>
     </div>
     ${A.lb.lessons.length ? searchBoxHtml('ค้นหาบทเรียน เช่น ชื่อบท วิชา ชั้น หรือชื่อเกม') : ''}
