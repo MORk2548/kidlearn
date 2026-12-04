@@ -39,7 +39,7 @@ define('DB_NAME', $_ENV['DB_NAME'] ?? getenv('DB_NAME') ?: 'postgres');
 const IMAGE_BUCKET = 'kidlearn-images';
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const IMAGE_EXTENSIONS = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp'];
-// ไฟล์แนบบทเรียนอยู่คนละ bucket กับรูป เพราะ bucket รูปรับเฉพาะ MIME รูปภาพ ต้องสร้างด้วย api/kidlearn_patch_lesson_files.sql
+// ไฟล์แนบบทเรียนอยู่คนละ bucket กับรูป เพราะ bucket รูปรับเฉพาะ MIME รูปภาพ ต้องสร้างด้วย database.sql
 const LESSON_FILE_BUCKET = 'kidlearn-files';
 const LESSON_FILE_MAX_BYTES = 10 * 1024 * 1024;
 const LESSON_FILE_MAX_COUNT = 10;

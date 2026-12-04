@@ -1,7 +1,5 @@
 # KidLearn
 
-> โครงสร้างไฟล์ล่าสุดดูได้ที่ `PROJECT_STRUCTURE.md`
-
 KidLearn เป็นเว็บการเรียนรู้สำหรับนักเรียน ครู ผู้ปกครอง และผู้ดูแลระบบ โดยโปรเจกต์นี้ใช้หน้าเว็บแบบ HTML/CSS/JavaScript และ backend PHP + MySQL
 
 
@@ -37,25 +35,15 @@ KidLearn เป็นเว็บการเรียนรู้สำหร�
 
 - `api/backend.php`
   API หลักทั้งหมดของระบบ
-- `kidlearn_full.sql`
-  schema + seed data สำหรับติดตั้งใหม่
-- `api/kidlearn_patch_v4.sql`
-  migration สำหรับฐานข้อมูลเดิม เพิ่มวันแก้ไขบัญชีและเจ้าของเนื้อหา
-- `api/kidlearn_patch_teacher_games.sql`
-  migration สำหรับฐานข้อมูลเดิม ให้ครูสร้างเกมเองได้ (ระดับชั้น เจ้าของ สถานะ เกมโยงเส้น ห้องที่มอบหมาย) รันหลัง patch v4
-- `api/kidlearn_patch_lessons.sql`
-  migration สำหรับฐานข้อมูลเดิม เพิ่มคำอธิบายเกม และตารางบทเรียนที่แยกจากเกม (`lessons`, `lesson_classrooms`) รันหลัง patch teacher_games
-- `api/kidlearn_patch_lesson_files.sql`
-  สร้าง bucket `kidlearn-files` สำหรับไฟล์แนบบทเรียน และคอลัมน์ `lessons.attachments` รันหลัง patch lessons ต้องรันทั้งฐานข้อมูลเดิมและติดตั้งใหม่ เพราะ `kidlearn_full.sql` ไม่ได้สร้าง bucket
+- `database.sql`
+  ฐานข้อมูลทั้งหมดในไฟล์เดียว: schema, ข้อมูลตั้งต้น, บัญชีทดลอง และ bucket ของ Supabase Storage รันใน SQL Editor ของ Supabase ได้ทั้งตอนติดตั้งใหม่และตอนอัปเดตฐานข้อมูลเดิม ทุกคำสั่งรันซ้ำได้
+- `api/kidlearn_patch_*.sql` (4 ไฟล์)
+  `backend.php` อ่านไฟล์เหล่านี้เองตอนทำงาน เพื่อเพิ่มตารางหรือคอลัมน์ที่ฐานข้อมูลยังไม่มี เนื้อหาเดียวกันอยู่ใน `database.sql` แล้ว
 
 ### เนื้อหาและไฟล์ช่วยงาน
 
 - `images/`
   รูปภาพตัวอย่าง
-- `scripts/db/smoke-test.ps1`
-  ทดสอบระบบแบบเร็ว
-
-ฐานข้อมูลเดิมต้องรัน `api/kidlearn_patch_v4.sql`, `api/kidlearn_patch_teacher_games.sql` แล้วตามด้วย `api/kidlearn_patch_lessons.sql` ก่อนอัปเดตแอป ส่วนการติดตั้งใหม่ใช้ `kidlearn_full.sql` ที่มีคอลัมน์เหล่านี้แล้ว
 
 ## ไฟล์ที่สำคัญมาก
 
@@ -63,7 +51,7 @@ KidLearn เป็นเว็บการเรียนรู้สำหร�
 
 1. `api/backend.php`
 2. `js/teacher.js`
-3. `kidlearn_full.sql`
+3. `database.sql`
 
 ## ไฟล์ที่รวมกันได้ในอนาคต
 
