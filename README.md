@@ -2,6 +2,19 @@
 
 KidLearn เป็นเว็บการเรียนรู้สำหรับนักเรียน ครู ผู้ปกครอง และผู้ดูแลระบบ โดยโปรเจกต์นี้ใช้หน้าเว็บแบบ HTML/CSS/JavaScript และ backend PHP + MySQL
 
+## บัญชีทดลอง
+- นักเรียน
+  User: student01
+  password: password
+- ครู
+  User: teacher01
+  password: password
+- ผู้ปกครอง
+  User: parent01
+  password: password
+- เจ้าหน้าที่
+  User: officer01
+  password: password
 
 ## โครงสร้างไฟล์สำคัญ
 
